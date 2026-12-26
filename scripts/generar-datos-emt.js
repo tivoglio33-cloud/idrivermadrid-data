@@ -32,6 +32,11 @@ const PAUSA_MS = 120; // un respiro entre peticiones para no agobiar a la EMT
 const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
 const redondear = (x) => Math.round(Number(x) * 1e5) / 1e5;
 const normLinea = (s) => String(s ?? '').trim().replace(/^0+(?=\w)/, '').toUpperCase();
+// NOMBRE que ve la gente (26/12/2026): se deja TAL CUAL lo da la EMT. En Madrid
+// la 1 y la 001 (y la 2 y la 002) son líneas DISTINTAS: al quitar los ceros se
+// mezclaban y la 1 salía con las paradas de la 001. Los ceros solo se quitan del
+// código interno (normLinea), no del nombre.
+const nombreLinea = (s) => String(s ?? '').trim().toUpperCase();
 
 function fechaMadrid() {
   const p = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Madrid', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date());
@@ -76,7 +81,7 @@ function buscarLineas(obj, salida) {
     if (codigo && !salida.has(codigo)) {
       salida.set(codigo, {
         codigo,
-        nombre: normLinea(obj.label ?? obj.line),
+        nombre: nombreLinea(obj.label ?? normLinea(obj.line)),
         nombreA: String(obj.nameA ?? obj.headerA ?? '').trim(),
         nombreB: String(obj.nameB ?? obj.headerB ?? '').trim(),
         grupo: String(obj.group ?? ''),
@@ -152,7 +157,7 @@ async function procesarLinea(l) {
   const jr = await pedir(`/v1/transport/busemtmad/lines/${encodeURIComponent(l.codigo)}/route/`);
   const d = jr?.data ?? {};
   const it = d.itinerary ?? {};
-  const nombre = normLinea(d.label ?? l.nombre);
+  const nombre = l.nombre || nombreLinea(d.label);
   const nombreA = String(d.nameSectionA ?? l.nombreA ?? '').trim();
   const nombreB = String(d.nameSectionB ?? l.nombreB ?? '').trim();
   const haciaB = coordsDe(it.toB); // va de A hacia B
