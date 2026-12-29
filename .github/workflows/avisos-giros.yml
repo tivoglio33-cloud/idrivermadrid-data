@@ -1,0 +1,57 @@
+# ------------------------------------------------------------------
+# AVISOS DE GIRO DE TODAS LAS LÍNEAS — iDriverMadrid (29/12/2026)
+#
+# Calcula los avisos (giros, glorietas, carriles bus, laterales...) de las
+# líneas de la EMT con las calles de OpenStreetMap, y los guarda en
+# avisos_giros.json en este mismo repo, de donde los lee la app.
+#
+# Se ejecuta solo cada domingo de madrugada, y también a mano: pestaña
+# Actions > "Avisos de giro (todas las líneas)" > botón "Run workflow".
+# Tarda entre 10 y 40 minutos, según lo ocupado que esté el servidor de
+# mapas. No necesita ningún secreto.
+#
+# Si algo falla no se guarda nada: se quedan los avisos anteriores.
+# ------------------------------------------------------------------
+name: Avisos de giro (todas las líneas)
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '43 4 * * 0'
+
+# El mismo grupo que la actualización de cada noche: así nunca guardan
+# los dos a la vez.
+concurrency:
+  group: datos-emt
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  avisos:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Descargar el repo
+        uses: actions/checkout@v4
+
+      - name: Preparar Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Calcular los avisos
+        env:
+          DATOS_DIR: ${{ github.workspace }}
+          SALIDA_DIR: ${{ runner.temp }}/salida
+        run: node scripts/generar-avisos-giros.js
+
+      - name: Guardar avisos_giros.json
+        run: |
+          cp "${{ runner.temp }}/salida/avisos_giros.json" avisos_giros.json
+          git config user.name "iDriverMadrid (avisos de giro)"
+          git config user.email "actions@github.com"
+          git add avisos_giros.json
+          git commit -m "Avisos de giro $(date -u +%Y-%m-%d)"
+          git push
