@@ -33,7 +33,7 @@ permissions:
 jobs:
   glorietas:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 45
     steps:
       - name: Configurar Node
         uses: actions/setup-node@v4
@@ -49,15 +49,16 @@ jobs:
           const QUERY = '[out:json][timeout:180];' +
             'way["junction"~"^(roundabout|circular)$"]["highway"](' + ZONA + ');' +
             'out geom;';
+          // 01/01/2027: fuera kumi.systems y private.coffee, que llevaban días
+          // sin contestar e hicieron fallar la ejecución del día 1.
           const SERVIDORES = [
             'https://overpass-api.de/api/interpreter',
-            'https://overpass.kumi.systems/api/interpreter',
-            'https://overpass.private.coffee/api/interpreter',
+            'https://maps.mail.ru/osm/tools/overpass/api/interpreter',
           ];
           const dormir = (ms) => new Promise((r) => setTimeout(r, ms));
 
           async function pedir() {
-            for (let i = 0; i < 6; i++) {
+            for (let i = 0; i < 12; i++) {
               const url = SERVIDORES[i % SERVIDORES.length];
               try {
                 const r = await fetch(url, {
@@ -68,7 +69,7 @@ jobs:
                 if (r.ok) return await r.json();
                 console.log('Overpass contestó', r.status, 'en', url);
               } catch (e) { console.log('Fallo pidiendo a', url, String(e)); }
-              await dormir(20000);
+              await dormir(20000 + 5000 * i);
             }
             throw new Error('Overpass no responde');
           }
